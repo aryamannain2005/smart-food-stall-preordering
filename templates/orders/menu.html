@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+
+{% block title %}Menu - Smart Food Stall{% endblock %}
+
+{% block content %}
+<h1 class="mb-4"><i class="fas fa-utensils me-2"></i>Full Menu</h1>
+
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label">Category</label>
+                <select name="category" class="form-select" onchange="this.form.submit()">
+                    <option value="">All Categories</option>
+                    {% for category in categories %}
+                    <option value="{{ category.id }}" {% if selected_category == category.id|stringformat:"s" %}selected{% endif %}>
+                        {{ category.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="vegetarian" id="vegetarian" 
+                           {% if request.GET.vegetarian %}checked{% endif %} onchange="this.form.submit()">
+                    <label class="form-check-label" for="vegetarian">
+                        <i class="fas fa-leaf text-success"></i> Vegetarian
+                    </label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="vegan" id="vegan" 
+                           {% if request.GET.vegan %}checked{% endif %} onchange="this.form.submit()">
+                    <label class="form-check-label" for="vegan">
+                        <i class="fas fa-seedling text-info"></i> Vegan
+                    </label>
+                </div>
+            </div>
+            <div class="col-md-4 text-end">
+                <a href="{% url 'menu' %}" class="btn btn-outline-secondary">Clear Filters</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Menu Items -->
+<div class="row g-4">
+    {% for item in items %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card h-100">
+            {% if item.image %}
+            <img src="{{ item.image.url }}" class="card-img-top" alt="{{ item.name }}" style="height: 200px; object-fit: cover;">
+            {% else %}
+            <div class="card-img-top bg-light d-flex align-items-center justify-content-center" style="height: 200px;">
+                <i class="fas fa-hamburger fa-4x text-muted"></i>
+            </div>
+            {% endif %}
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h5 class="card-title mb-0">{{ item.name }}</h5>
+                    <span class="badge bg-primary fs-6">₹{{ item.price }}</span>
+                </div>
+                <p class="card-text text-muted small">{{ item.description|truncatewords:15 }}</p>
+                
+                <div class="mb-2">
+                    {% if item.is_vegetarian %}
+                    <span class="badge bg-success"><i class="fas fa-leaf"></i> Veg</span>
+                    {% endif %}
+                    {% if item.is_vegan %}
+                    <span class="badge bg-info">Vegan</span>
+                    {% endif %}
+                    {% if item.calories %}
+                    <span class="badge bg-light text-dark">{{ item.calories }} cal</span>
+                    {% endif %}
+                </div>
+                
+                <p class="card-text">
+                    <small class="text-muted">
+                        <i class="fas fa-store me-1"></i>{{ item.stall.name }}
+                        <span class="mx-2">|</span>
+                        <i class="fas fa-clock me-1"></i>{{ item.preparation_time }} min
+                    </small>
+                </p>
+                
+                {% if user.is_authenticated %}
+                <form action="{% url 'add_to_cart' item.id %}" method="post" class="d-flex gap-2">
+                    {% csrf_token %}
+                    <input type="number" name="quantity" value="1" min="1" max="10" class="form-control" style="width: 70px;">
+                    <button type="submit" class="btn btn-primary flex-grow-1">
+                        <i class="fas fa-cart-plus me-2"></i>Add to Cart
+                    </button>
+                </form>
+                {% else %}
+                <a href="{% url 'login' %}?next={{ request.path }}" class="btn btn-outline-primary w-100">
+                    Login to Order
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="alert alert-info text-center">
+            <i class="fas fa-info-circle me-2"></i>No menu items found matching your criteria.
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

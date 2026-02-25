@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block title %}Food Stalls - Smart Food Stall{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="fas fa-store me-2"></i>Food Stalls</h1>
+</div>
+
+<div class="row g-4">
+    {% for data in stalls_data %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card h-100">
+            {% if data.stall.image %}
+            <img src="{{ data.stall.image.url }}" class="card-img-top" alt="{{ data.stall.name }}" style="height: 200px; object-fit: cover;">
+            {% else %}
+            <div class="card-img-top bg-gradient d-flex align-items-center justify-content-center" style="height: 200px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                <i class="fas fa-store fa-4x text-white"></i>
+            </div>
+            {% endif %}
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h5 class="card-title mb-0">{{ data.stall.name }}</h5>
+                    {% if data.stall.is_active %}
+                    <span class="badge bg-success">Open</span>
+                    {% else %}
+                    <span class="badge bg-secondary">Closed</span>
+                    {% endif %}
+                </div>
+                
+                <p class="card-text text-muted">{{ data.stall.description|truncatewords:20 }}</p>
+                
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <i class="fas fa-map-marker-alt text-danger me-1"></i>
+                        <small>{{ data.stall.location }}</small>
+                    </div>
+                    <div>
+                        <i class="fas fa-clock text-warning me-1"></i>
+                        <small>{{ data.stall.opening_time|time:"H:i" }} - {{ data.stall.closing_time|time:"H:i" }}</small>
+                    </div>
+                </div>
+                
+                <!-- Wait Time & Queue -->
+                <div class="bg-light rounded p-3 mb-3">
+                    <div class="row text-center">
+                        <div class="col-6 border-end">
+                            <div class="h4 mb-0 text-primary">{{ data.wait_time }}</div>
+                            <small class="text-muted">min wait</small>
+                        </div>
+                        <div class="col-6">
+                            <div class="h4 mb-0 text-warning">{{ data.queue_length }}</div>
+                            <small class="text-muted">in queue</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Peak Hours -->
+                {% if data.peak_hours %}
+                <div class="mb-3">
+                    <small class="text-muted d-block mb-1">Peak Hours (Avoid for shorter wait):</small>
+                    {% for hour in data.peak_hours %}
+                    <span class="peak-badge">{{ hour }}:00</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                
+                <a href="{% url 'stall_detail' data.stall.id %}" class="btn btn-primary w-100">
+                    <i class="fas fa-utensils me-2"></i>View Menu & Order
+                </a>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="alert alert-info text-center">
+            <i class="fas fa-info-circle me-2"></i>No food stalls available at the moment.
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

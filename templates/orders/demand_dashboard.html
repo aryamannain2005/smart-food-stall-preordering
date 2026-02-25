@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+
+{% block title %}Demand Tracker - Smart Food Stall{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1><i class="fas fa-chart-line me-2"></i>Real-Time Demand Tracker</h1>
+</div>
+
+<div class="alert alert-info mb-4">
+    <i class="fas fa-info-circle me-2"></i>
+    <strong>Pro Tip:</strong> Order during non-peak hours to minimize your wait time!
+</div>
+
+<div class="row g-4">
+    {% for data in dashboard_data %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card h-100">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">{{ data.stall.name }}</h5>
+            </div>
+            <div class="card-body">
+                <!-- Current Status -->
+                <div class="row text-center mb-4">
+                    <div class="col-4">
+                        <div class="h3 mb-0 {% if data.current_wait > 30 %}text-danger{% elif data.current_wait > 15 %}text-warning{% else %}text-success{% endif %}">
+                            {{ data.current_wait }}
+                        </div>
+                        <small class="text-muted">min wait</small>
+                    </div>
+                    <div class="col-4">
+                        <div class="h3 mb-0 text-primary">{{ data.queue_length }}</div>
+                        <small class="text-muted">in queue</small>
+                    </div>
+                    <div class="col-4">
+                        <div class="h3 mb-0 text-info">{{ data.today_orders }}</div>
+                        <small class="text-muted">today</small>
+                    </div>
+                </div>
+                
+                <!-- Peak Hours -->
+                <h6 class="mb-2"><i class="fas fa-fire text-danger me-2"></i>Peak Hours (Busy)</h6>
+                {% if data.peak_hours %}
+                <div class="mb-3">
+                    {% for hour in data.peak_hours %}
+                    <span class="badge bg-danger me-1 mb-1">
+                        {% if hour == 0 %}12 AM
+                        {% elif hour < 12 %}{{ hour }} AM
+                        {% elif hour == 12 %}12 PM
+                        {% else %}{{ hour|add:"-12" }} PM{% endif %}
+                    </span>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted small">No peak data available yet</p>
+                {% endif %}
+                
+                <!-- Demand Chart Placeholder -->
+                <div class="demand-chart mb-3">
+                    <canvas id="chart-{{ data.stall.id }}"></canvas>
+                </div>
+                
+                <!-- Status Indicator -->
+                <div class="text-center">
+                    {% if data.current_wait > 30 %}
+                    <span class="badge bg-danger fs-6"><i class="fas fa-exclamation-triangle me-1"></i>Very Busy</span>
+                    {% elif data.current_wait > 15 %}
+                    <span class="badge bg-warning text-dark fs-6"><i class="fas fa-clock me-1"></i>Moderate Wait</span>
+                    {% else %}
+                    <span class="badge bg-success fs-6"><i class="fas fa-check-circle me-1"></i>Low Wait Time</span>
+                    {% endif %}
+                </div>
+                
+                <a href="{% url 'stall_detail' data.stall.id %}" class="btn btn-primary w-100 mt-3">
+                    <i class="fas fa-utensils me-2"></i>Order Now
+                </a>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="alert alert-info text-center">
+            <i class="fas fa-info-circle me-2"></i>No stalls available to track.
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Legend -->
+<div class="card mt-4">
+    <div class="card-body">
+        <h5 class="mb-3">Understanding the Demand Tracker</h5>
+        <div class="row">
+            <div class="col-md-4">
+                <div class="d-flex align-items-center mb-2">
+                    <span class="badge bg-success me-2">&nbsp;&nbsp;&nbsp;</span>
+                    <span><strong>Low Wait (0-15 min):</strong> Best time to order!</span>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="d-flex align-items-center mb-2">
+                    <span class="badge bg-warning me-2">&nbsp;&nbsp;&nbsp;</span>
+                    <span><strong>Moderate (15-30 min):</strong> Expect some wait</span>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="d-flex align-items-center mb-2">
+                    <span class="badge bg-danger me-2">&nbsp;&nbsp;&nbsp;</span>
+                    <span><strong>Very Busy (30+ min):</strong> Consider ordering later</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Initialize charts for each stall
+{% for data in dashboard_data %}
+(function() {
+    const ctx = document.getElementById('chart-{{ data.stall.id }}');
+    if (ctx) {
+        // Fetch demand data
+        fetch('{% url "api_demand_data" data.stall.id %}')
+            .then(response => response.json())
+            .then(data => {
+                const hours = Array.from({length: 24}, (_, i) => i);
+                const orderCounts = hours.map(h => {
+                    const found = data.hourly_data.find(d => d.hour === h);
+                    return found ? found.avg_orders : 0;
+                });
+                
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: hours.map(h => h + ':00'),
+                        datasets: [{
+                            label: 'Avg Orders',
+                            data: orderCounts,
+                            backgroundColor: orderCounts.map(c => 
+                                c > 5 ? 'rgba(220, 53, 69, 0.7)' : 
+                                c > 2 ? 'rgba(255, 193, 7, 0.7)' : 
+                                'rgba(40, 167, 69, 0.7)'
+                            ),
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false }
+                        },
+                        scales: {
+                            x: { display: false },
+                            y: { display: false }
+                        }
+                    }
+                });
+            });
+    }
+})();
+{% endfor %}
+
+// Auto-refresh every 60 seconds
+setInterval(() => location.reload(), 60000);
+</script>
+{% endblock %}

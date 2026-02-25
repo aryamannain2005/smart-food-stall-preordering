@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+
+{% block title %}Order History - Smart Food Stall{% endblock %}
+
+{% block content %}
+<h1 class="mb-4"><i class="fas fa-history me-2"></i>Order History</h1>
+
+{% if orders %}
+<div class="row g-4">
+    {% for order in orders %}
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><strong>Order #{{ order.id }}</strong></span>
+                <span class="badge 
+                    {% if order.status == 'pending' %}bg-warning
+                    {% elif order.status == 'confirmed' %}bg-info
+                    {% elif order.status == 'preparing' %}bg-primary
+                    {% elif order.status == 'ready' %}bg-success
+                    {% elif order.status == 'completed' %}bg-secondary
+                    {% else %}bg-danger{% endif %}">
+                    {{ order.get_status_display }}
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">{{ order.stall.name }}</span>
+                    <span class="text-muted">{{ order.created_at|date:"M d, Y H:i" }}</span>
+                </div>
+                
+                <div class="mb-3">
+                    {% for item in order.items.all %}
+                    <div class="d-flex justify-content-between small">
+                        <span>{{ item.quantity }}x {{ item.menu_item.name }}</span>
+                        <span>₹{{ item.subtotal }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <hr>
+                
+                <div class="d-flex justify-content-between align-items-center">
+                    <strong>Total: ₹{{ order.total_amount }}</strong>
+                    <div>
+                        {% if order.status in 'pending,confirmed,preparing' %}
+                        <a href="{% url 'order_tracking' order.id %}" class="btn btn-primary btn-sm">
+                            <i class="fas fa-map-marker-alt me-1"></i>Track
+                        </a>
+                        {% endif %}
+                        <a href="{% url 'order_detail' order.id %}" class="btn btn-outline-primary btn-sm">
+                            <i class="fas fa-eye me-1"></i>Details
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="text-center py-5">
+    <i class="fas fa-receipt fa-5x text-muted mb-4"></i>
+    <h3>No orders yet</h3>
+    <p class="text-muted">Start ordering delicious food!</p>
+    <a href="{% url 'stall_list' %}" class="btn btn-primary">
+        <i class="fas fa-store me-2"></i>Browse Food Stalls
+    </a>
+</div>
+{% endif %}
+{% endblock %}

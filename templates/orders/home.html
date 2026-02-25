@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+
+{% block title %}Home - Smart Food Stall{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="row mb-5">
+    <div class="col-lg-8 mx-auto text-center">
+        <h1 class="display-4 fw-bold mb-3">Skip the Queue, Pre-Order Your Food!</h1>
+        <p class="lead text-muted mb-4">Order from your favorite food stalls and pick up when it's ready. No more waiting in long lines!</p>
+        <div class="d-flex justify-content-center gap-3">
+            <a href="{% url 'stall_list' %}" class="btn btn-primary btn-lg">
+                <i class="fas fa-store me-2"></i>Browse Stalls
+            </a>
+            <a href="{% url 'demand_dashboard' %}" class="btn btn-outline-secondary btn-lg">
+                <i class="fas fa-chart-line me-2"></i>View Peak Times
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Peak Times Alert -->
+<div class="alert alert-warning d-flex align-items-center mb-4" role="alert">
+    <i class="fas fa-clock fa-2x me-3"></i>
+    <div>
+        <strong>Current Peak Hours:</strong> Check the demand tracker to find the best time to order and minimize your wait!
+    </div>
+</div>
+
+<!-- Featured Stalls -->
+<section class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-fire text-danger me-2"></i>Popular Food Stalls</h2>
+        <a href="{% url 'stall_list' %}" class="btn btn-outline-primary">View All</a>
+    </div>
+    
+    <div class="row g-4">
+        {% for data in peak_hours_data %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                {% if data.stall.image %}
+                <img src="{{ data.stall.image.url }}" class="card-img-top" alt="{{ data.stall.name }}" style="height: 200px; object-fit: cover;">
+                {% else %}
+                <div class="card-img-top bg-secondary d-flex align-items-center justify-content-center" style="height: 200px;">
+                    <i class="fas fa-store fa-4x text-white-50"></i>
+                </div>
+                {% endif %}
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h5 class="card-title mb-0">{{ data.stall.name }}</h5>
+                        <span class="wait-time-badge">
+                            <i class="fas fa-clock me-1"></i>{{ data.wait_time }} min
+                        </span>
+                    </div>
+                    <p class="card-text text-muted small">{{ data.stall.description|truncatewords:15 }}</p>
+                    <p class="card-text">
+                        <i class="fas fa-map-marker-alt text-danger me-1"></i>
+                        <small>{{ data.stall.location }}</small>
+                    </p>
+                    {% if data.peak_hours %}
+                    <div class="mb-3">
+                        <small class="text-muted">Peak Hours:</small>
+                        {% for hour in data.peak_hours %}
+                        <span class="peak-badge ms-1">{{ hour }}:00</span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    <a href="{% url 'stall_detail' data.stall.id %}" class="btn btn-primary w-100">
+                        <i class="fas fa-utensils me-2"></i>View Menu
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="alert alert-info">No food stalls available at the moment.</div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- Categories -->
+{% if categories %}
+<section class="mb-5">
+    <h2 class="mb-4"><i class="fas fa-tags me-2"></i>Browse by Category</h2>
+    <div class="row g-3">
+        {% for category in categories %}
+        <div class="col-6 col-md-4 col-lg-2">
+            <a href="{% url 'menu' %}?category={{ category.id }}" class="text-decoration-none">
+                <div class="card text-center p-3">
+                    {% if category.image %}
+                    <img src="{{ category.image.url }}" class="mx-auto mb-2" style="width: 60px; height: 60px; object-fit: cover; border-radius: 50%;">
+                    {% else %}
+                    <i class="fas fa-hamburger fa-3x text-primary mb-2"></i>
+                    {% endif %}
+                    <h6 class="mb-0">{{ category.name }}</h6>
+                </div>
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<!-- How It Works -->
+<section class="bg-white rounded-3 p-5 mb-5">
+    <h2 class="text-center mb-5">How It Works</h2>
+    <div class="row g-4">
+        <div class="col-md-3 text-center">
+            <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                <i class="fas fa-search fa-2x"></i>
+            </div>
+            <h5>1. Browse</h5>
+            <p class="text-muted">Explore food stalls and their menus</p>
+        </div>
+        <div class="col-md-3 text-center">
+            <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                <i class="fas fa-clock fa-2x"></i>
+            </div>
+            <h5>2. Choose Time</h5>
+            <p class="text-muted">Select your preferred pickup time slot</p>
+        </div>
+        <div class="col-md-3 text-center">
+            <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                <i class="fas fa-shopping-cart fa-2x"></i>
+            </div>
+            <h5>3. Order</h5>
+            <p class="text-muted">Add items to cart and place your order</p>
+        </div>
+        <div class="col-md-3 text-center">
+            <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                <i class="fas fa-check-circle fa-2x"></i>
+            </div>
+            <h5>4. Pickup</h5>
+            <p class="text-muted">Collect your food when it's ready!</p>
+        </div>
+    </div>
+</section>
+{% endblock %}

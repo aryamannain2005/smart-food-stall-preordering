@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+
+{% block title %}Checkout - Smart Food Stall{% endblock %}
+
+{% block content %}
+<h1 class="mb-4"><i class="fas fa-credit-card me-2"></i>Checkout</h1>
+
+<form method="post">
+    {% csrf_token %}
+    
+    <div class="row">
+        <div class="col-lg-8">
+            {% for stall_id, data in stalls.items %}
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-store me-2"></i>{{ data.stall.name }}</h5>
+                </div>
+                <div class="card-body">
+                    <!-- Order Items -->
+                    <h6 class="mb-3">Items</h6>
+                    {% for item in data.items %}
+                    <div class="d-flex justify-content-between align-items-center py-2 {% if not forloop.last %}border-bottom{% endif %}">
+                        <div>
+                            <strong>{{ item.menu_item.name }}</strong>
+                            <span class="text-muted">x {{ item.quantity }}</span>
+                        </div>
+                        <span>₹{{ item.subtotal }}</span>
+                    </div>
+                    {% endfor %}
+                    
+                    <div class="d-flex justify-content-between mt-3 pt-3 border-top">
+                        <strong>Subtotal</strong>
+                        <strong>₹{{ data.subtotal }}</strong>
+                    </div>
+                    
+                    <!-- Time Slot Selection -->
+                    <hr>
+                    <h6 class="mb-3"><i class="fas fa-clock me-2"></i>Select Pickup Time</h6>
+                    
+                    {% if data.time_slots %}
+                    <div class="row g-2">
+                        {% for slot in data.time_slots %}
+                        <div class="col-md-4">
+                            <div class="time-slot-card {% if slot.is_full %}full{% endif %}">
+                                <input type="radio" name="time_slot_{{ stall_id }}" value="{{ slot.id }}" 
+                                       id="slot_{{ slot.id }}" class="d-none" {% if slot.is_full %}disabled{% endif %}>
+                                <label for="slot_{{ slot.id }}" class="d-block cursor-pointer mb-0">
+                                    <div class="fw-bold">{{ slot.date|date:"D, M d" }}</div>
+                                    <div>{{ slot.start_time|time:"H:i" }} - {{ slot.end_time|time:"H:i" }}</div>
+                                    <small class="{% if slot.slots_remaining < 3 %}text-danger{% else %}text-success{% endif %}">
+                                        {{ slot.slots_remaining }} slots left
+                                    </small>
+                                </label>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        No time slots available. Your order will be prepared as soon as possible.
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Special Instructions -->
+                    <hr>
+                    <h6 class="mb-3"><i class="fas fa-comment me-2"></i>Special Instructions</h6>
+                    <textarea name="instructions_{{ stall_id }}" class="form-control" rows="2" 
+                              placeholder="Any special requests? (e.g., less spicy, no onions)"></textarea>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card sticky-top" style="top: 20px;">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-receipt me-2"></i>Order Summary</h5>
+                </div>
+                <div class="card-body">
+                    {% for stall_id, data in stalls.items %}
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>{{ data.stall.name }}</span>
+                        <span>₹{{ data.subtotal }}</span>
+                    </div>
+                    {% endfor %}
+                    <hr>
+                    <div class="d-flex justify-content-between mb-3">
+                        <strong>Total</strong>
+                        <strong class="text-primary h4 mb-0">₹{{ cart.total }}</strong>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary w-100 btn-lg">
+                        <i class="fas fa-check-circle me-2"></i>Place Order
+                    </button>
+                    
+                    <a href="{% url 'cart' %}" class="btn btn-outline-secondary w-100 mt-2">
+                        <i class="fas fa-arrow-left me-2"></i>Back to Cart
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Time slot selection
+document.querySelectorAll('.time-slot-card:not(.full)').forEach(card => {
+    card.addEventListener('click', function() {
+        const input = this.querySelector('input[type="radio"]');
+        if (input && !input.disabled) {
+            // Remove selected from siblings
+            this.closest('.row').querySelectorAll('.time-slot-card').forEach(c => c.classList.remove('selected'));
+            // Add selected to this
+            this.classList.add('selected');
+            input.checked = true;
+        }
+    });
+});
+</script>
+{% endblock %}

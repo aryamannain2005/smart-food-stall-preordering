@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+
+{% block title %}Track Order #{{ order.id }} - Smart Food Stall{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header text-center">
+                <h4 class="mb-0"><i class="fas fa-map-marker-alt me-2"></i>Track Order #{{ order.id }}</h4>
+            </div>
+            <div class="card-body">
+                <!-- Order Status Timeline -->
+                <div class="position-relative py-4">
+                    <div class="progress" style="height: 4px;">
+                        <div class="progress-bar bg-primary" role="progressbar" 
+                             style="width: {% if order.status == 'pending' %}20{% elif order.status == 'confirmed' %}40{% elif order.status == 'preparing' %}60{% elif order.status == 'ready' %}80{% elif order.status == 'completed' %}100{% else %}0{% endif %}%">
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between mt-3">
+                        <div class="text-center">
+                            <div class="rounded-circle d-inline-flex align-items-center justify-content-center 
+                                {% if order.status in 'pending,confirmed,preparing,ready,completed' %}bg-primary text-white{% else %}bg-light{% endif %}" 
+                                style="width: 50px; height: 50px;">
+                                <i class="fas fa-receipt"></i>
+                            </div>
+                            <div class="small mt-2">Placed</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="rounded-circle d-inline-flex align-items-center justify-content-center 
+                                {% if order.status in 'confirmed,preparing,ready,completed' %}bg-primary text-white{% else %}bg-light{% endif %}" 
+                                style="width: 50px; height: 50px;">
+                                <i class="fas fa-check"></i>
+                            </div>
+                            <div class="small mt-2">Confirmed</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="rounded-circle d-inline-flex align-items-center justify-content-center 
+                                {% if order.status in 'preparing,ready,completed' %}bg-primary text-white{% else %}bg-light{% endif %}" 
+                                style="width: 50px; height: 50px;">
+                                <i class="fas fa-fire"></i>
+                            </div>
+                            <div class="small mt-2">Preparing</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="rounded-circle d-inline-flex align-items-center justify-content-center 
+                                {% if order.status in 'ready,completed' %}bg-success text-white{% else %}bg-light{% endif %}" 
+                                style="width: 50px; height: 50px;">
+                                <i class="fas fa-bell"></i>
+                            </div>
+                            <div class="small mt-2">Ready</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="rounded-circle d-inline-flex align-items-center justify-content-center 
+                                {% if order.status == 'completed' %}bg-success text-white{% else %}bg-light{% endif %}" 
+                                style="width: 50px; height: 50px;">
+                                <i class="fas fa-check-double"></i>
+                            </div>
+                            <div class="small mt-2">Picked Up</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Current Status -->
+                <div class="text-center my-4">
+                    <h2 class="mb-2" id="status-display">
+                        {% if order.status == 'pending' %}
+                        <span class="text-warning"><i class="fas fa-clock me-2"></i>Order Pending</span>
+                        {% elif order.status == 'confirmed' %}
+                        <span class="text-info"><i class="fas fa-check me-2"></i>Order Confirmed</span>
+                        {% elif order.status == 'preparing' %}
+                        <span class="text-primary"><i class="fas fa-fire me-2"></i>Being Prepared</span>
+                        {% elif order.status == 'ready' %}
+                        <span class="text-success"><i class="fas fa-bell me-2"></i>Ready for Pickup!</span>
+                        {% elif order.status == 'completed' %}
+                        <span class="text-secondary"><i class="fas fa-check-double me-2"></i>Completed</span>
+                        {% else %}
+                        <span class="text-danger"><i class="fas fa-times me-2"></i>Cancelled</span>
+                        {% endif %}
+                    </h2>
+                    {% if order.estimated_ready_time %}
+                    <p class="text-muted">Estimated ready by: {{ order.estimated_ready_time|time:"H:i" }}</p>
+                    {% endif %}
+                </div>
+                
+                <!-- Order Details -->
+                <div class="bg-light rounded p-4">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6><i class="fas fa-store me-2"></i>{{ order.stall.name }}</h6>
+                            <p class="text-muted mb-0">{{ order.stall.location }}</p>
+                        </div>
+                        <div class="col-md-6 text-md-end">
+                            {% if order.time_slot %}
+                            <h6><i class="fas fa-clock me-2"></i>Pickup Time</h6>
+                            <p class="text-muted mb-0">{{ order.time_slot.start_time|time:"H:i" }} - {{ order.time_slot.end_time|time:"H:i" }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="text-center mt-4">
+                    <a href="{% url 'order_detail' order.id %}" class="btn btn-outline-primary">
+                        <i class="fas fa-eye me-2"></i>View Order Details
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Auto-refresh status every 30 seconds
+setInterval(function() {
+    fetch('{% url "order_tracking" order.id %}', {
+        headers: {'X-Requested-With': 'XMLHttpRequest'}
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.status !== '{{ order.status }}') {
+            location.reload();
+        }
+    });
+}, 30000);
+</script>
+{% endblock %}

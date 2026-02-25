@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ stall.name }} - Smart Food Stall{% endblock %}
+
+{% block content %}
+<!-- Stall Header -->
+<div class="card mb-4">
+    <div class="row g-0">
+        <div class="col-md-4">
+            {% if stall.image %}
+            <img src="{{ stall.image.url }}" class="img-fluid rounded-start h-100" style="object-fit: cover;" alt="{{ stall.name }}">
+            {% else %}
+            <div class="h-100 d-flex align-items-center justify-content-center bg-gradient" style="min-height: 250px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                <i class="fas fa-store fa-5x text-white"></i>
+            </div>
+            {% endif %}
+        </div>
+        <div class="col-md-8">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <h2 class="card-title">{{ stall.name }}</h2>
+                        <p class="text-muted">{{ stall.description }}</p>
+                    </div>
+                    {% if stall.is_active %}
+                    <span class="badge bg-success fs-6">Open</span>
+                    {% else %}
+                    <span class="badge bg-secondary fs-6">Closed</span>
+                    {% endif %}
+                </div>
+                
+                <div class="row mt-3">
+                    <div class="col-md-6">
+                        <p class="mb-2"><i class="fas fa-map-marker-alt text-danger me-2"></i>{{ stall.location }}</p>
+                        <p class="mb-2"><i class="fas fa-clock text-warning me-2"></i>{{ stall.opening_time|time:"H:i" }} - {{ stall.closing_time|time:"H:i" }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="bg-light rounded p-3">
+                            <div class="row text-center">
+                                <div class="col-6 border-end">
+                                    <div class="h3 mb-0 text-primary">{{ wait_time }}</div>
+                                    <small class="text-muted">min wait</small>
+                                </div>
+                                <div class="col-6">
+                                    <div class="h3 mb-0 text-warning">{{ stall.get_current_queue_length }}</div>
+                                    <small class="text-muted">in queue</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                {% if peak_hours %}
+                <div class="mt-3">
+                    <strong>Peak Hours:</strong>
+                    {% for hour in peak_hours %}
+                    <span class="peak-badge ms-1">{{ hour }}:00</span>
+                    {% endfor %}
+                    <small class="text-muted ms-2">(Expect longer wait times)</small>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Menu Section -->
+<div class="row">
+    <!-- Categories Sidebar -->
+    <div class="col-md-3 mb-4">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <i class="fas fa-list me-2"></i>Categories
+            </div>
+            <div class="list-group list-group-flush">
+                <a href="#all" class="list-group-item list-group-item-action active" data-category="all">All Items</a>
+                {% for category in categories %}
+                <a href="#{{ category.name|slugify }}" class="list-group-item list-group-item-action" data-category="{{ category.id }}">{{ category.name }}</a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Menu Items -->
+    <div class="col-md-9">
+        <h3 class="mb-4"><i class="fas fa-utensils me-2"></i>Menu</h3>
+        
+        <div class="row g-4" id="menu-items">
+            {% for item in menu_items %}
+            <div class="col-md-6" data-category="{{ item.category.id }}">
+                <div class="card h-100">
+                    <div class="row g-0">
+                        <div class="col-4">
+                            {% if item.image %}
+                            <img src="{{ item.image.url }}" class="img-fluid rounded-start h-100" style="object-fit: cover;" alt="{{ item.name }}">
+                            {% else %}
+                            <div class="h-100 d-flex align-items-center justify-content-center bg-light" style="min-height: 150px;">
+                                <i class="fas fa-hamburger fa-3x text-muted"></i>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-8">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between">
+                                    <h5 class="card-title mb-1">{{ item.name }}</h5>
+                                    <span class="text-primary fw-bold">₹{{ item.price }}</span>
+                                </div>
+                                <p class="card-text small text-muted mb-2">{{ item.description|truncatewords:10 }}</p>
+                                
+                                <div class="mb-2">
+                                    {% if item.is_vegetarian %}
+                                    <span class="badge bg-success"><i class="fas fa-leaf"></i> Veg</span>
+                                    {% endif %}
+                                    {% if item.is_vegan %}
+                                    <span class="badge bg-info">Vegan</span>
+                                    {% endif %}
+                                    <span class="badge bg-light text-dark"><i class="fas fa-clock"></i> {{ item.preparation_time }} min</span>
+                                </div>
+                                
+                                {% if user.is_authenticated %}
+                                <form action="{% url 'add_to_cart' item.id %}" method="post" class="d-flex gap-2">
+                                    {% csrf_token %}
+                                    <input type="number" name="quantity" value="1" min="1" max="10" class="form-control form-control-sm" style="width: 60px;">
+                                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+                                        <i class="fas fa-cart-plus"></i> Add
+                                    </button>
+                                </form>
+                                {% else %}
+                                <a href="{% url 'login' %}?next={{ request.path }}" class="btn btn-outline-primary btn-sm w-100">
+                                    Login to Order
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12">
+                <div class="alert alert-info">No menu items available.</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Category filtering
+document.querySelectorAll('[data-category]').forEach(link => {
+    if (link.classList.contains('list-group-item')) {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            const category = this.dataset.category;
+            
+            // Update active state
+            document.querySelectorAll('.list-group-item').forEach(l => l.classList.remove('active'));
+            this.classList.add('active');
+            
+            // Filter items
+            document.querySelectorAll('#menu-items > div').forEach(item => {
+                if (category === 'all' || item.dataset.category === category) {
+                    item.style.display = 'block';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        });
+    }
+});
+</script>
+{% endblock %}
