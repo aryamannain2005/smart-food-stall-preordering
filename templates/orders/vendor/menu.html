@@ -1,0 +1,72 @@
+{% extends 'orders/base.html' %}
+{% load static %}
+
+{% block title %}Manage Menu - Vendor Dashboard{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h2><i class="bi bi-menu-button-wide"></i> Manage Menu</h2>
+            <p class="text-muted">{{ stall.name }}</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <a href="{% url 'vendor_add_menu_item' %}" class="btn btn-success">
+                <i class="bi bi-plus-circle"></i> Add New Item
+            </a>
+        </div>
+    </div>
+
+    {% if menu_items %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Category</th>
+                        <th>Price</th>
+                        <th>Prep Time</th>
+                        <th>Dietary</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in menu_items %}
+                    <tr>
+                        <td><strong>{{ item.name }}</strong><br><small class="text-muted">{{ item.description|truncatewords:10 }}</small></td>
+                        <td>{{ item.category.name }}</td>
+                        <td>${{ item.price }}</td>
+                        <td>{{ item.preparation_time }} min</td>
+                        <td>
+                            {% if item.is_vegetarian %}<span class="badge bg-success">Veg</span>{% endif %}
+                            {% if item.is_vegan %}<span class="badge bg-info">Vegan</span>{% endif %}
+                            {% if item.is_gluten_free %}<span class="badge bg-warning">GF</span>{% endif %}
+                        </td>
+                        <td>
+                            {% if item.is_available %}
+                                <span class="badge bg-success">Available</span>
+                            {% else %}
+                                <span class="badge bg-danger">Unavailable</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'vendor_edit_menu_item' item.id %}" class="btn btn-sm btn-primary">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <a href="{% url 'vendor_delete_menu_item' item.id %}" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure you want to delete this item?')">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> No menu items yet. <a href="{% url 'vendor_add_menu_item' %}">Add your first item</a>!
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,141 @@
+{% extends 'orders/base.html' %}
+{% load static %}
+
+{% block title %}Search - Smart Food Stall{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4"><i class="fas fa-search"></i> Search</h2>
+    
+    <!-- Search Form -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" action="{% url 'search' %}">
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <input type="text" name="q" class="form-control" placeholder="Search menu items or stalls..." value="{{ query }}">
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <select name="category" class="form-select">
+                            <option value="">All Categories</option>
+                            {% for category in categories %}
+                            <option value="{{ category.id }}" {% if selected_category == category.id|stringformat:'s' %}selected{% endif %}>{{ category.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <select name="stall" class="form-select">
+                            <option value="">All Stalls</option>
+                            {% for stall in all_stalls %}
+                            <option value="{{ stall.id }}" {% if selected_stall == stall.id|stringformat:'s' %}selected{% endif %}>{{ stall.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <select name="dietary" class="form-select">
+                            <option value="">All Dietary</option>
+                            <option value="vegetarian" {% if selected_dietary == 'vegetarian' %}selected{% endif %}>Vegetarian</option>
+                            <option value="vegan" {% if selected_dietary == 'vegan' %}selected{% endif %}>Vegan</option>
+                            <option value="gluten_free" {% if selected_dietary == 'gluten_free' %}selected{% endif %}>Gluten Free</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <button type="submit" class="btn btn-primary w-100"><i class="fas fa-search"></i> Search</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Results -->
+    {% if query or selected_category or selected_stall or selected_dietary %}
+    <div class="row">
+        <!-- Menu Items -->
+        <div class="col-md-8">
+            <h4 class="mb-3">Menu Items ({{ menu_items.count }})</h4>
+            {% if menu_items %}
+            <div class="row">
+                {% for item in menu_items %}
+                <div class="col-md-6 mb-3">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <h5 class="card-title">{{ item.name }}</h5>
+                                    <p class="text-muted small mb-1">{{ item.stall.name }}</p>
+                                    <p class="card-text small">{{ item.description|truncatewords:15 }}</p>
+                                </div>
+                                <div class="text-end">
+                                    <h5 class="text-primary mb-2">₹{{ item.price }}</h5>
+                                    {% if user.is_authenticated %}
+                                    <button class="btn btn-sm btn-outline-danger favorite-btn" data-item-id="{{ item.id }}">
+                                        <i class="far fa-heart"></i>
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                {% if item.is_vegetarian %}<span class="badge bg-success">Veg</span>{% endif %}
+                                {% if item.is_vegan %}<span class="badge bg-info">Vegan</span>{% endif %}
+                                {% if item.is_gluten_free %}<span class="badge bg-warning">GF</span>{% endif %}
+                            </div>
+                            {% if user.is_authenticated %}
+                            <a href="{% url 'add_to_cart' item.id %}" class="btn btn-primary btn-sm mt-2 w-100">Add to Cart</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="alert alert-info">No menu items found.</div>
+            {% endif %}
+        </div>
+        
+        <!-- Stalls -->
+        <div class="col-md-4">
+            <h4 class="mb-3">Stalls ({{ stalls.count }})</h4>
+            {% if stalls %}
+            {% for stall in stalls %}
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">{{ stall.name }}</h5>
+                    <p class="card-text small">{{ stall.description|truncatewords:10 }}</p>
+                    <p class="text-muted small mb-2"><i class="fas fa-map-marker-alt"></i> {{ stall.location }}</p>
+                    <a href="{% url 'stall_detail' stall.id %}" class="btn btn-sm btn-outline-primary">View Menu</a>
+                </div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div class="alert alert-info">No stalls found.</div>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="text-center py-5">
+        <i class="fas fa-search fa-3x text-muted mb-3"></i>
+        <p class="text-muted">Enter search criteria to find menu items and stalls</p>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+// Favorite toggle
+document.querySelectorAll('.favorite-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const itemId = this.dataset.itemId;
+        fetch(`/favorites/toggle/${itemId}/`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'added') {
+                    this.querySelector('i').classList.remove('far');
+                    this.querySelector('i').classList.add('fas');
+                } else {
+                    this.querySelector('i').classList.remove('fas');
+                    this.querySelector('i').classList.add('far');
+                }
+            });
+    });
+});
+</script>
+{% endblock %}

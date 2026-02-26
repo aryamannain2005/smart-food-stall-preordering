@@ -7,6 +7,8 @@
     
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Custom CSS -->
@@ -156,9 +158,25 @@
                             <i class="fas fa-chart-line me-1"></i>Demand Tracker
                         </a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'search' %}">
+                            <i class="fas fa-search me-1"></i>Search
+                        </a>
+                    </li>
                 </ul>
                 <ul class="navbar-nav">
                     {% if user.is_authenticated %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'favorites' %}">
+                            <i class="fas fa-heart"></i>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link position-relative" href="{% url 'notifications' %}">
+                            <i class="fas fa-bell"></i>
+                            <span class="cart-badge" id="notificationBadge" style="display: none;"></span>
+                        </a>
+                    </li>
                     <li class="nav-item">
                         <a class="nav-link position-relative" href="{% url 'cart' %}">
                             <i class="fas fa-shopping-cart"></i>
@@ -174,6 +192,15 @@
                         <ul class="dropdown-menu dropdown-menu-end">
                             <li><a class="dropdown-item" href="{% url 'profile' %}"><i class="fas fa-user-circle me-2"></i>Profile</a></li>
                             <li><a class="dropdown-item" href="{% url 'order_history' %}"><i class="fas fa-history me-2"></i>Order History</a></li>
+                            <li><a class="dropdown-item" href="{% url 'payment_history' %}"><i class="fas fa-receipt me-2"></i>Payment History</a></li>
+                            {% if user.is_stall_owner %}
+                            <li><hr class="dropdown-divider"></li>
+                            <li><h6 class="dropdown-header">Vendor Panel</h6></li>
+                            <li><a class="dropdown-item" href="{% url 'vendor_dashboard' %}"><i class="fas fa-tachometer-alt me-2"></i>Dashboard</a></li>
+                            <li><a class="dropdown-item" href="{% url 'vendor_orders' %}"><i class="fas fa-list-check me-2"></i>Manage Orders</a></li>
+                            <li><a class="dropdown-item" href="{% url 'vendor_menu' %}"><i class="fas fa-utensils me-2"></i>Manage Menu</a></li>
+                            <li><a class="dropdown-item" href="{% url 'vendor_stall_settings' %}"><i class="fas fa-cog me-2"></i>Stall Settings</a></li>
+                            {% endif %}
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="{% url 'logout' %}"><i class="fas fa-sign-out-alt me-2"></i>Logout</a></li>
                         </ul>
@@ -241,6 +268,32 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Notification Badge Update -->
+    {% if user.is_authenticated %}
+    <script>
+        function updateNotificationBadge() {
+            fetch('/api/notifications/unread-count/')
+                .then(response => response.json())
+                .then(data => {
+                    const badge = document.getElementById('notificationBadge');
+                    if (data.count > 0) {
+                        badge.textContent = data.count;
+                        badge.style.display = 'block';
+                    } else {
+                        badge.style.display = 'none';
+                    }
+                });
+        }
+        
+        // Update on page load
+        updateNotificationBadge();
+        
+        // Update every 30 seconds
+        setInterval(updateNotificationBadge, 30000);
+    </script>
+    {% endif %}
+    
     {% block extra_js %}{% endblock %}
 </body>
 </html>

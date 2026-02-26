@@ -1,0 +1,89 @@
+{% extends 'orders/base.html' %}
+{% load static %}
+
+{% block title %}Notifications - Smart Food Stall{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-bell"></i> Notifications</h2>
+        {% if unread_count > 0 %}
+        <button id="markAllRead" class="btn btn-sm btn-outline-primary">Mark All as Read</button>
+        {% endif %}
+    </div>
+    
+    {% if notifications %}
+    <div class="list-group">
+        {% for notification in notifications %}
+        <div class="list-group-item {% if not notification.is_read %}list-group-item-primary{% endif %}" data-notification-id="{{ notification.id }}">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1">
+                    <div class="d-flex align-items-center mb-1">
+                        <h5 class="mb-0 me-2">{{ notification.title }}</h5>
+                        {% if not notification.is_read %}
+                        <span class="badge bg-primary">New</span>
+                        {% endif %}
+                    </div>
+                    <p class="mb-1">{{ notification.message }}</p>
+                    <small class="text-muted">
+                        <i class="far fa-clock"></i> {{ notification.created_at|timesince }} ago
+                    </small>
+                    {% if notification.order %}
+                    <div class="mt-2">
+                        <a href="{% url 'order_detail' notification.order.id %}" class="btn btn-sm btn-outline-primary">View Order</a>
+                    </div>
+                    {% endif %}
+                </div>
+                {% if not notification.is_read %}
+                <button class="btn btn-sm btn-outline-secondary mark-read" data-id="{{ notification.id }}">
+                    <i class="fas fa-check"></i>
+                </button>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-5">
+        <i class="far fa-bell fa-3x text-muted mb-3"></i>
+        <p class="text-muted">No notifications yet.</p>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+// Mark single notification as read
+document.querySelectorAll('.mark-read').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const notificationId = this.dataset.id;
+        fetch(`/notifications/${notificationId}/read/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            location.reload();
+        });
+    });
+});
+
+// Mark all as read
+const markAllBtn = document.getElementById('markAllRead');
+if (markAllBtn) {
+    markAllBtn.addEventListener('click', function() {
+        fetch('/notifications/read-all/', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            location.reload();
+        });
+    });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,182 @@
+{% extends 'orders/base.html' %}
+{% load static %}
+
+{% block title %}Vendor Dashboard - Smart Food Stall{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h2><i class="bi bi-speedometer2"></i> Vendor Dashboard</h2>
+            <p class="text-muted">Welcome back, {{ stall.name }}!</p>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-cart-check"></i> Today's Orders</h5>
+                    <h2>{{ stats.total_orders_today }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-clock-history"></i> Pending</h5>
+                    <h2>{{ stats.pending_orders }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-fire"></i> Preparing</h5>
+                    <h2>{{ stats.preparing_orders }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-currency-dollar"></i> Revenue</h5>
+                    <h2>${{ stats.today_revenue|floatformat:2 }}</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="text-muted">Ready for Pickup</h6>
+                    <h3>{{ stats.ready_orders }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="text-muted">Completed</h6>
+                    <h3>{{ stats.completed_orders }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="text-muted">Total Menu Items</h6>
+                    <h3>{{ stats.total_menu_items }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="text-muted">Active Items</h6>
+                    <h3>{{ stats.active_menu_items }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-lightning-fill"></i> Quick Actions</h5>
+                </div>
+                <div class="card-body">
+                    <a href="{% url 'vendor_orders' %}" class="btn btn-primary me-2">
+                        <i class="bi bi-list-check"></i> Manage Orders
+                    </a>
+                    <a href="{% url 'vendor_menu' %}" class="btn btn-success me-2">
+                        <i class="bi bi-menu-button-wide"></i> Manage Menu
+                    </a>
+                    <a href="{% url 'vendor_add_menu_item' %}" class="btn btn-info me-2">
+                        <i class="bi bi-plus-circle"></i> Add Menu Item
+                    </a>
+                    <a href="{% url 'vendor_stall_settings' %}" class="btn btn-secondary">
+                        <i class="bi bi-gear"></i> Stall Settings
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Orders -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-clock-history"></i> Recent Orders</h5>
+                </div>
+                <div class="card-body">
+                    {% if recent_orders %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Order #</th>
+                                        <th>Customer</th>
+                                        <th>Items</th>
+                                        <th>Total</th>
+                                        <th>Status</th>
+                                        <th>Time</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for order in recent_orders %}
+                                    <tr>
+                                        <td><strong>#{{ order.id }}</strong></td>
+                                        <td>{{ order.user.username }}</td>
+                                        <td>{{ order.items.count }}</td>
+                                        <td>${{ order.total_amount }}</td>
+                                        <td>
+                                            <span class="badge bg-{% if order.status == 'pending' %}warning{% elif order.status == 'preparing' %}info{% elif order.status == 'ready' %}success{% elif order.status == 'completed' %}secondary{% else %}danger{% endif %}">
+                                                {{ order.get_status_display }}
+                                            </span>
+                                        </td>
+                                        <td>{{ order.created_at|timesince }} ago</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <a href="{% url 'vendor_orders' %}" class="btn btn-sm btn-outline-primary">View All Orders</a>
+                    {% else %}
+                        <p class="text-muted">No orders today yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Popular Items -->
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-star-fill"></i> Popular Items (7 days)</h5>
+                </div>
+                <div class="card-body">
+                    {% if popular_items %}
+                        <ul class="list-group list-group-flush">
+                            {% for item in popular_items %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                {{ item.name }}
+                                <span class="badge bg-primary rounded-pill">{{ item.order_count }}</span>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="text-muted">No data available yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

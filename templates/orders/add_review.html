@@ -1,0 +1,133 @@
+{% extends 'orders/base.html' %}
+{% load static %}
+
+{% block title %}Add Review - Smart Food Stall{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h4 class="mb-0"><i class="fas fa-star"></i> Review Your Order</h4>
+                </div>
+                <div class="card-body">
+                    <div class="mb-4">
+                        <h5>Order #{{ order.id }}</h5>
+                        <p class="text-muted">{{ order.stall.name }} - {{ order.created_at|date:"M d, Y" }}</p>
+                    </div>
+                    
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <!-- Overall Rating -->
+                        <div class="mb-4">
+                            <label class="form-label">Overall Rating *</label>
+                            <div class="star-rating" data-rating="rating">
+                                <i class="far fa-star" data-value="1"></i>
+                                <i class="far fa-star" data-value="2"></i>
+                                <i class="far fa-star" data-value="3"></i>
+                                <i class="far fa-star" data-value="4"></i>
+                                <i class="far fa-star" data-value="5"></i>
+                            </div>
+                            <input type="hidden" name="rating" id="rating" value="3" required>
+                        </div>
+                        
+                        <!-- Food Quality -->
+                        <div class="mb-4">
+                            <label class="form-label">Food Quality</label>
+                            <div class="star-rating" data-rating="food_quality">
+                                <i class="far fa-star" data-value="1"></i>
+                                <i class="far fa-star" data-value="2"></i>
+                                <i class="far fa-star" data-value="3"></i>
+                                <i class="far fa-star" data-value="4"></i>
+                                <i class="far fa-star" data-value="5"></i>
+                            </div>
+                            <input type="hidden" name="food_quality" id="food_quality" value="3">
+                        </div>
+                        
+                        <!-- Service Quality -->
+                        <div class="mb-4">
+                            <label class="form-label">Service Quality</label>
+                            <div class="star-rating" data-rating="service_quality">
+                                <i class="far fa-star" data-value="1"></i>
+                                <i class="far fa-star" data-value="2"></i>
+                                <i class="far fa-star" data-value="3"></i>
+                                <i class="far fa-star" data-value="4"></i>
+                                <i class="far fa-star" data-value="5"></i>
+                            </div>
+                            <input type="hidden" name="service_quality" id="service_quality" value="3">
+                        </div>
+                        
+                        <!-- Comment -->
+                        <div class="mb-4">
+                            <label for="comment" class="form-label">Your Review</label>
+                            <textarea name="comment" id="comment" class="form-control" rows="4" placeholder="Share your experience..."></textarea>
+                        </div>
+                        
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">Submit Review</button>
+                            <a href="{% url 'order_detail' order.id %}" class="btn btn-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.star-rating {
+    font-size: 2rem;
+    cursor: pointer;
+}
+.star-rating i {
+    color: #ddd;
+    transition: color 0.2s;
+}
+.star-rating i:hover,
+.star-rating i.active {
+    color: #ffc107;
+}
+</style>
+
+<script>
+document.querySelectorAll('.star-rating').forEach(ratingDiv => {
+    const inputName = ratingDiv.dataset.rating;
+    const input = document.getElementById(inputName);
+    const stars = ratingDiv.querySelectorAll('i');
+    
+    // Set initial rating
+    updateStars(stars, 3);
+    
+    stars.forEach(star => {
+        star.addEventListener('click', function() {
+            const value = this.dataset.value;
+            input.value = value;
+            updateStars(stars, value);
+        });
+        
+        star.addEventListener('mouseenter', function() {
+            const value = this.dataset.value;
+            updateStars(stars, value);
+        });
+    });
+    
+    ratingDiv.addEventListener('mouseleave', function() {
+        updateStars(stars, input.value);
+    });
+});
+
+function updateStars(stars, value) {
+    stars.forEach((star, index) => {
+        if (index < value) {
+            star.classList.remove('far');
+            star.classList.add('fas', 'active');
+        } else {
+            star.classList.remove('fas', 'active');
+            star.classList.add('far');
+        }
+    });
+}
+</script>
+{% endblock %}

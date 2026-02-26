@@ -4,13 +4,15 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import JsonResponse
 from django.utils import timezone
-from django.db.models import Count, Avg, Sum
+from django.db.models import Count, Avg, Sum, Q
+from django.db import models
 from datetime import timedelta, datetime
 import json
 
 from .models import (
     User, FoodStall, MenuItem, Category, Order, OrderItem,
-    TimeSlot, DemandTracking, Cart, CartItem
+    TimeSlot, DemandTracking, Cart, CartItem, Favorite, Review,
+    Notification, Payment
 )
 from .forms import UserRegistrationForm, UserLoginForm, OrderForm
 
@@ -481,3 +483,572 @@ def update_profile(request):
         messages.success(request, 'Profile updated successfully!')
     
     return redirect('profile')
+
+
+# ============== Vendor Views ==============
+
+@login_required
+def vendor_dashboard(request):
+    """Vendor dashboard view"""
+    if not request.user.is_stall_owner:
+        messages.error(request, 'Access denied. Vendor account required.')
+        return redirect('home')
+    
+    try:
+        stall = FoodStall.objects.get(owner=request.user)
+    except FoodStall.DoesNotExist:
+        messages.info(request, 'Please create your food stall first.')
+        return redirect('vendor_create_stall')
+    
+    # Get today's orders
+    today = timezone.now().date()
+    today_orders = Order.objects.filter(
+        stall=stall,
+        created_at__date=today
+    )
+    
+    # Calculate statistics
+    stats = {
+        'total_orders_today': today_orders.count(),
+        'pending_orders': today_orders.filter(status='pending').count(),
+        'preparing_orders': today_orders.filter(status='preparing').count(),
+        'ready_orders': today_orders.filter(status='ready').count(),
+        'completed_orders': today_orders.filter(status='completed').count(),
+        'today_revenue': today_orders.filter(payment_status='paid').aggregate(Sum('total_amount'))['total_amount__sum'] or 0,
+        'total_menu_items': MenuItem.objects.filter(stall=stall).count(),
+        'active_menu_items': MenuItem.objects.filter(stall=stall, is_available=True).count(),
+    }
+    
+    # Get recent orders
+    recent_orders = today_orders.order_by('-created_at')[:10]
+    
+    # Get popular items
+    popular_items = MenuItem.objects.filter(
+        stall=stall,
+        orderitem__order__created_at__gte=timezone.now() - timedelta(days=7)
+    ).annotate(
+        order_count=Count('orderitem')
+    ).order_by('-order_count')[:5]
+    
+    context = {
+        'stall': stall,
+        'stats': stats,
+        'recent_orders': recent_orders,
+        'popular_items': popular_items,
+    }
+    
+    return render(request, 'orders/vendor/dashboard.html', context)
+
+
+@login_required
+def vendor_orders(request):
+    """Vendor orders management view"""
+    if not request.user.is_stall_owner:
+        messages.error(request, 'Access denied. Vendor account required.')
+        return redirect('home')
+    
+    try:
+        stall = FoodStall.objects.get(owner=request.user)
+    except FoodStall.DoesNotExist:
+        messages.error(request, 'Please create your food stall first.')
+        return redirect('vendor_create_stall')
+    
+    # Filter orders
+    status_filter = request.GET.get('status', 'all')
+    orders = Order.objects.filter(stall=stall).order_by('-created_at')
+    
+    if status_filter != 'all':
+        orders = orders.filter(status=status_filter)
+    
+    context = {
+        'stall': stall,
+        'orders': orders,
+        'status_filter': status_filter,
+    }
+    
+    return render(request, 'orders/vendor/orders.html', context)
+
+
+@login_required
+def vendor_update_order_status(request, order_id):
+    """Update order status"""
+    if not request.user.is_stall_owner:
+        return JsonResponse({'error': 'Access denied'}, status=403)
+    
+    try:
+        stall = FoodStall.objects.get(owner=request.user)
+        order = get_object_or_404(Order, id=order_id, stall=stall)
+        
+        if request.method == 'POST':
+            new_status = request.POST.get('status')
+            if new_status in dict(Order.STATUS_CHOICES).keys():
+                order.status = new_status
+                order.save()
+                messages.success(request, f'Order #{order.id} status updated to {new_status}.')
+                return JsonResponse({'success': True, 'status': new_status})
+            else:
+                return JsonResponse({'error': 'Invalid status'}, status=400)
+    except FoodStall.DoesNotExist:
+        return JsonResponse({'error': 'Stall not found'}, status=404)
+    
+    return JsonResponse({'error': 'Invalid request'}, status=400)
+
+
+@login_required
+def vendor_menu(request):
+    """Vendor menu management view"""
+    if not request.user.is_stall_owner:
+        messages.error(request, 'Access denied. Vendor account required.')
+        return redirect('home')
+    
+    try:
+        stall = FoodStall.objects.get(owner=request.user)
+    except FoodStall.DoesNotExist:
+        messages.error(request, 'Please create your food stall first.')
+        return redirect('vendor_create_stall')
+    
+    menu_items = MenuItem.objects.filter(stall=stall).order_by('category', 'name')
+    categories = Category.objects.all()
+    
+    context = {
+        'stall': stall,
+        'menu_items': menu_items,
+        'categories': categories,
+    }
+    
+    return render(request, 'orders/vendor/menu.html', context)
+
+
+@login_required
+def vendor_add_menu_item(request):
+    """Add new menu item"""
+    if not request.user.is_stall_owner:
+        messages.error(request, 'Access denied. Vendor account required.')
+        return redirect('home')
+    
+    try:
+        stall = FoodStall.objects.get(owner=request.user)
+    except FoodStall.DoesNotExist:
+        messages.error(request, 'Please create your food stall first.')
+        return redirect('vendor_create_stall')
+    
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        description = request.POST.get('description')
+        price = request.POST.get('price')
+        category_id = request.POST.get('category')
+        prep_time = request.POST.get('prep_time', 10)
+        is_vegetarian = request.POST.get('is_vegetarian') == 'on'
+        is_vegan = request.POST.get('is_vegan') == 'on'
+        is_gluten_free = request.POST.get('is_gluten_free') == 'on'
+        is_available = request.POST.get('is_available') == 'on'
+        
+        category = get_object_or_404(Category, id=category_id)
+        
+        MenuItem.objects.create(
+            stall=stall,
+            name=name,
+            description=description,
+            price=price,
+            category=category,
+            preparation_time=prep_time,
+            is_vegetarian=is_vegetarian,
+            is_vegan=is_vegan,
+            is_gluten_free=is_gluten_free,
+            is_available=is_available
+        )
+        
+        messages.success(request, f'{name} added to menu successfully!')
+        return redirect('vendor_menu')
+    
+    categories = Category.objects.all()
+    context = {
+        'stall': stall,
+        'categories': categories,
+    }
+    
+    return render(request, 'orders/vendor/add_menu_item.html', context)
+
+
+@login_required
+def vendor_edit_menu_item(request, item_id):
+    """Edit menu item"""
+    if not request.user.is_stall_owner:
+        messages.error(request, 'Access denied. Vendor account required.')
+        return redirect('home')
+    
+    try:
+        stall = FoodStall.objects.get(owner=request.user)
+        item = get_object_or_404(MenuItem, id=item_id, stall=stall)
+    except FoodStall.DoesNotExist:
+        messages.error(request, 'Stall not found.')
+        return redirect('home')
+    
+    if request.method == 'POST':
+        item.name = request.POST.get('name')
+        item.description = request.POST.get('description')
+        item.price = request.POST.get('price')
+        item.category = get_object_or_404(Category, id=request.POST.get('category'))
+        item.preparation_time = request.POST.get('prep_time', 10)
+        item.is_vegetarian = request.POST.get('is_vegetarian') == 'on'
+        item.is_vegan = request.POST.get('is_vegan') == 'on'
+        item.is_gluten_free = request.POST.get('is_gluten_free') == 'on'
+        item.is_available = request.POST.get('is_available') == 'on'
+        item.save()
+        
+        messages.success(request, f'{item.name} updated successfully!')
+        return redirect('vendor_menu')
+    
+    categories = Category.objects.all()
+    context = {
+        'stall': stall,
+        'item': item,
+        'categories': categories,
+    }
+    
+    return render(request, 'orders/vendor/edit_menu_item.html', context)
+
+
+@login_required
+def vendor_delete_menu_item(request, item_id):
+    """Delete menu item"""
+    if not request.user.is_stall_owner:
+        messages.error(request, 'Access denied. Vendor account required.')
+        return redirect('home')
+    
+    try:
+        stall = FoodStall.objects.get(owner=request.user)
+        item = get_object_or_404(MenuItem, id=item_id, stall=stall)
+        item_name = item.name
+        item.delete()
+        messages.success(request, f'{item_name} deleted successfully!')
+    except FoodStall.DoesNotExist:
+        messages.error(request, 'Stall not found.')
+    
+    return redirect('vendor_menu')
+
+
+@login_required
+def vendor_create_stall(request):
+    """Create food stall"""
+    if not request.user.is_stall_owner:
+        messages.error(request, 'Access denied. Vendor account required.')
+        return redirect('home')
+    
+    # Check if user already has a stall
+    if FoodStall.objects.filter(owner=request.user).exists():
+        messages.info(request, 'You already have a food stall.')
+        return redirect('vendor_dashboard')
+    
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        description = request.POST.get('description')
+        location = request.POST.get('location')
+        opening_time = request.POST.get('opening_time')
+        closing_time = request.POST.get('closing_time')
+        
+        FoodStall.objects.create(
+            owner=request.user,
+            name=name,
+            description=description,
+            location=location,
+            opening_time=opening_time,
+            closing_time=closing_time,
+            is_active=True
+        )
+        
+        messages.success(request, f'{name} created successfully!')
+        return redirect('vendor_dashboard')
+    
+    return render(request, 'orders/vendor/create_stall.html')
+
+
+@login_required
+def vendor_stall_settings(request):
+    """Vendor stall settings"""
+    if not request.user.is_stall_owner:
+        messages.error(request, 'Access denied. Vendor account required.')
+        return redirect('home')
+    
+    try:
+        stall = FoodStall.objects.get(owner=request.user)
+    except FoodStall.DoesNotExist:
+        messages.error(request, 'Please create your food stall first.')
+        return redirect('vendor_create_stall')
+    
+    if request.method == 'POST':
+        stall.name = request.POST.get('name')
+        stall.description = request.POST.get('description')
+        stall.location = request.POST.get('location')
+        stall.opening_time = request.POST.get('opening_time')
+        stall.closing_time = request.POST.get('closing_time')
+        stall.is_active = request.POST.get('is_active') == 'on'
+        stall.save()
+        
+        messages.success(request, 'Stall settings updated successfully!')
+        return redirect('vendor_stall_settings')
+    
+    context = {
+        'stall': stall,
+    }
+    
+    return render(request, 'orders/vendor/stall_settings.html', context)
+
+
+# ============== Search & Filter Views ==============
+
+def search_view(request):
+    """Search for menu items and stalls"""
+    query = request.GET.get('q', '')
+    category_filter = request.GET.get('category', '')
+    stall_filter = request.GET.get('stall', '')
+    dietary_filter = request.GET.get('dietary', '')
+    
+    menu_items = MenuItem.objects.filter(is_available=True)
+    stalls = FoodStall.objects.filter(is_active=True)
+    
+    if query:
+        menu_items = menu_items.filter(
+            models.Q(name__icontains=query) |
+            models.Q(description__icontains=query)
+        )
+        stalls = stalls.filter(
+            models.Q(name__icontains=query) |
+            models.Q(description__icontains=query)
+        )
+    
+    if category_filter:
+        menu_items = menu_items.filter(category_id=category_filter)
+    
+    if stall_filter:
+        menu_items = menu_items.filter(stall_id=stall_filter)
+    
+    if dietary_filter == 'vegetarian':
+        menu_items = menu_items.filter(is_vegetarian=True)
+    elif dietary_filter == 'vegan':
+        menu_items = menu_items.filter(is_vegan=True)
+    elif dietary_filter == 'gluten_free':
+        menu_items = menu_items.filter(is_gluten_free=True)
+    
+    categories = Category.objects.all()
+    all_stalls = FoodStall.objects.filter(is_active=True)
+    
+    context = {
+        'query': query,
+        'menu_items': menu_items,
+        'stalls': stalls,
+        'categories': categories,
+        'all_stalls': all_stalls,
+        'selected_category': category_filter,
+        'selected_stall': stall_filter,
+        'selected_dietary': dietary_filter,
+    }
+    
+    return render(request, 'orders/search.html', context)
+
+
+# ============== Favorites Views ==============
+
+@login_required
+def favorites_view(request):
+    """View user's favorite items"""
+    favorites = Favorite.objects.filter(user=request.user).select_related('menu_item', 'menu_item__stall')
+    
+    context = {
+        'favorites': favorites,
+    }
+    
+    return render(request, 'orders/favorites.html', context)
+
+
+@login_required
+def toggle_favorite(request, item_id):
+    """Add or remove item from favorites"""
+    menu_item = get_object_or_404(MenuItem, id=item_id)
+    
+    favorite, created = Favorite.objects.get_or_create(
+        user=request.user,
+        menu_item=menu_item
+    )
+    
+    if not created:
+        favorite.delete()
+        return JsonResponse({'status': 'removed', 'message': 'Removed from favorites'})
+    
+    return JsonResponse({'status': 'added', 'message': 'Added to favorites'})
+
+
+# ============== Review Views ==============
+
+@login_required
+def add_review(request, order_id):
+    """Add review for completed order"""
+    order = get_object_or_404(Order, id=order_id, user=request.user, status='completed')
+    
+    if hasattr(order, 'review'):
+        messages.warning(request, 'You have already reviewed this order.')
+        return redirect('order_detail', order_id=order_id)
+    
+    if request.method == 'POST':
+        rating = int(request.POST.get('rating', 3))
+        food_quality = int(request.POST.get('food_quality', 3))
+        service_quality = int(request.POST.get('service_quality', 3))
+        comment = request.POST.get('comment', '')
+        
+        Review.objects.create(
+            order=order,
+            user=request.user,
+            stall=order.stall,
+            rating=rating,
+            food_quality=food_quality,
+            service_quality=service_quality,
+            comment=comment
+        )
+        
+        messages.success(request, 'Thank you for your review!')
+        return redirect('order_detail', order_id=order_id)
+    
+    context = {
+        'order': order,
+    }
+    
+    return render(request, 'orders/add_review.html', context)
+
+
+def stall_reviews(request, stall_id):
+    """View all reviews for a stall"""
+    stall = get_object_or_404(FoodStall, id=stall_id)
+    reviews = Review.objects.filter(stall=stall).select_related('user').order_by('-created_at')
+    
+    # Calculate average ratings
+    avg_rating = reviews.aggregate(Avg('rating'))['rating__avg'] or 0
+    avg_food = reviews.aggregate(Avg('food_quality'))['food_quality__avg'] or 0
+    avg_service = reviews.aggregate(Avg('service_quality'))['service_quality__avg'] or 0
+    
+    context = {
+        'stall': stall,
+        'reviews': reviews,
+        'avg_rating': round(avg_rating, 1),
+        'avg_food': round(avg_food, 1),
+        'avg_service': round(avg_service, 1),
+        'total_reviews': reviews.count(),
+    }
+    
+    return render(request, 'orders/stall_reviews.html', context)
+
+
+# ============== Notification Views ==============
+
+@login_required
+def notifications_view(request):
+    """View all notifications"""
+    notifications = Notification.objects.filter(user=request.user)
+    unread_count = notifications.filter(is_read=False).count()
+    
+    context = {
+        'notifications': notifications,
+        'unread_count': unread_count,
+    }
+    
+    return render(request, 'orders/notifications.html', context)
+
+
+@login_required
+def mark_notification_read(request, notification_id):
+    """Mark notification as read"""
+    notification = get_object_or_404(Notification, id=notification_id, user=request.user)
+    notification.is_read = True
+    notification.save()
+    
+    return JsonResponse({'status': 'success'})
+
+
+@login_required
+def mark_all_notifications_read(request):
+    """Mark all notifications as read"""
+    Notification.objects.filter(user=request.user, is_read=False).update(is_read=True)
+    
+    return JsonResponse({'status': 'success'})
+
+
+@login_required
+def get_unread_notifications_count(request):
+    """Get count of unread notifications"""
+    count = Notification.objects.filter(user=request.user, is_read=False).count()
+    return JsonResponse({'count': count})
+
+
+# ============== Payment Views ==============
+
+@login_required
+def payment_view(request, order_id):
+    """Payment page for order"""
+    order = get_object_or_404(Order, id=order_id, user=request.user)
+    
+    if hasattr(order, 'payment'):
+        payment = order.payment
+    else:
+        payment = Payment.objects.create(
+            order=order,
+            amount=order.total_amount,
+            status='pending'
+        )
+    
+    if request.method == 'POST':
+        payment_method = request.POST.get('payment_method', 'cash')
+        payment.payment_method = payment_method
+        
+        if payment_method == 'cash':
+            payment.status = 'completed'
+            payment.payment_date = timezone.now()
+            order.payment_status = 'paid'
+            order.save()
+            
+            # Create notification
+            Notification.objects.create(
+                user=request.user,
+                notification_type='order_confirmed',
+                title='Order Confirmed',
+                message=f'Your order #{order.id} has been confirmed and will be ready at {order.pickup_time.strftime("%I:%M %p")}',
+                order=order
+            )
+        else:
+            # For other payment methods, simulate payment processing
+            import random
+            payment.transaction_id = f'TXN{random.randint(100000, 999999)}'
+            payment.status = 'completed'
+            payment.payment_date = timezone.now()
+            order.payment_status = 'paid'
+            order.save()
+            
+            # Create notification
+            Notification.objects.create(
+                user=request.user,
+                notification_type='order_confirmed',
+                title='Payment Successful',
+                message=f'Payment of ₹{order.total_amount} received. Order #{order.id} confirmed.',
+                order=order
+            )
+        
+        payment.save()
+        messages.success(request, 'Payment successful! Your order has been confirmed.')
+        return redirect('order_detail', order_id=order.id)
+    
+    context = {
+        'order': order,
+        'payment': payment,
+    }
+    
+    return render(request, 'orders/payment.html', context)
+
+
+@login_required
+def payment_history(request):
+    """View payment history"""
+    payments = Payment.objects.filter(order__user=request.user).select_related('order').order_by('-created_at')
+    
+    context = {
+        'payments': payments,
+    }
+    
+    return render(request, 'orders/payment_history.html', context)

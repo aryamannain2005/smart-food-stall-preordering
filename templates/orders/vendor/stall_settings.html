@@ -1,0 +1,63 @@
+{% extends 'orders/base.html' %}
+{% load static %}
+
+{% block title %}Stall Settings - Vendor Dashboard{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <div class="card">
+                <div class="card-header">
+                    <h4><i class="bi bi-gear"></i> Stall Settings</h4>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Stall Name *</label>
+                            <input type="text" class="form-control" id="name" name="name" value="{{ stall.name }}" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Description *</label>
+                            <textarea class="form-control" id="description" name="description" rows="3" required>{{ stall.description }}</textarea>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="location" class="form-label">Location *</label>
+                            <input type="text" class="form-control" id="location" name="location" value="{{ stall.location }}" required>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="opening_time" class="form-label">Opening Time *</label>
+                                <input type="time" class="form-control" id="opening_time" name="opening_time" value="{{ stall.opening_time|time:'H:i' }}" required>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="closing_time" class="form-label">Closing Time *</label>
+                                <input type="time" class="form-control" id="closing_time" name="closing_time" value="{{ stall.closing_time|time:'H:i' }}" required>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="is_active" name="is_active" {% if stall.is_active %}checked{% endif %}>
+                                <label class="form-check-label" for="is_active">
+                                    <strong>Stall is Active</strong> (Accepting orders)
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary">Save Settings</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,132 @@
+{% extends 'orders/base.html' %}
+{% load static %}
+
+{% block title %}Manage Orders - Vendor Dashboard{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h2><i class="bi bi-list-check"></i> Manage Orders</h2>
+            <p class="text-muted">{{ stall.name }}</p>
+        </div>
+    </div>
+
+    <!-- Filter Tabs -->
+    <ul class="nav nav-tabs mb-4">
+        <li class="nav-item">
+            <a class="nav-link {% if status_filter == 'all' %}active{% endif %}" href="?status=all">All Orders</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if status_filter == 'pending' %}active{% endif %}" href="?status=pending">
+                <span class="badge bg-warning">Pending</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if status_filter == 'confirmed' %}active{% endif %}" href="?status=confirmed">
+                <span class="badge bg-primary">Confirmed</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if status_filter == 'preparing' %}active{% endif %}" href="?status=preparing">
+                <span class="badge bg-info">Preparing</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if status_filter == 'ready' %}active{% endif %}" href="?status=ready">
+                <span class="badge bg-success">Ready</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if status_filter == 'completed' %}active{% endif %}" href="?status=completed">
+                <span class="badge bg-secondary">Completed</span>
+            </a>
+        </li>
+    </ul>
+
+    <!-- Orders List -->
+    {% if orders %}
+        <div class="row">
+            {% for order in orders %}
+            <div class="col-md-6 mb-3">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Order #{{ order.id }}</h5>
+                        <span class="badge bg-{% if order.status == 'pending' %}warning{% elif order.status == 'preparing' %}info{% elif order.status == 'ready' %}success{% elif order.status == 'completed' %}secondary{% else %}danger{% endif %}">
+                            {{ order.get_status_display }}
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Customer:</strong> {{ order.user.username }}</p>
+                        <p><strong>Time:</strong> {{ order.created_at|date:"M d, Y H:i" }}</p>
+                        {% if order.time_slot %}
+                        <p><strong>Pickup Time:</strong> {{ order.time_slot.start_time|time:"H:i" }} - {{ order.time_slot.end_time|time:"H:i" }}</p>
+                        {% endif %}
+                        <p><strong>Total:</strong> ${{ order.total_amount }}</p>
+                        
+                        <hr>
+                        <h6>Items:</h6>
+                        <ul class="list-unstyled">
+                            {% for item in order.items.all %}
+                            <li>{{ item.quantity }}x {{ item.menu_item.name }} - ${{ item.subtotal }}</li>
+                            {% endfor %}
+                        </ul>
+                        
+                        {% if order.special_instructions %}
+                        <p><strong>Special Instructions:</strong> {{ order.special_instructions }}</p>
+                        {% endif %}
+                        
+                        <hr>
+                        <div class="btn-group" role="group">
+                            {% if order.status == 'pending' %}
+                            <button class="btn btn-sm btn-primary" onclick="updateOrderStatus({{ order.id }}, 'confirmed')">Confirm</button>
+                            {% endif %}
+                            {% if order.status == 'confirmed' %}
+                            <button class="btn btn-sm btn-info" onclick="updateOrderStatus({{ order.id }}, 'preparing')">Start Preparing</button>
+                            {% endif %}
+                            {% if order.status == 'preparing' %}
+                            <button class="btn btn-sm btn-success" onclick="updateOrderStatus({{ order.id }}, 'ready')">Mark Ready</button>
+                            {% endif %}
+                            {% if order.status == 'ready' %}
+                            <button class="btn btn-sm btn-secondary" onclick="updateOrderStatus({{ order.id }}, 'completed')">Complete</button>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> No orders found for this filter.
+        </div>
+    {% endif %}
+</div>
+
+<script>
+function updateOrderStatus(orderId, newStatus) {
+    if (confirm('Update order status to ' + newStatus + '?')) {
+        fetch(`/vendor/orders/${orderId}/update/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: `status=${newStatus}`
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Error updating order status');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error updating order status');
+        });
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends 'orders/base.html' %}
+{% load static %}
+
+{% block title %}{{ stall.name }} Reviews - Smart Food Stall{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-8">
+            <h2 class="mb-4">{{ stall.name }} - Reviews</h2>
+            
+            <!-- Average Ratings -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-3">
+                            <h3 class="text-primary mb-0">{{ avg_rating }}</h3>
+                            <div class="text-warning">
+                                {% for i in "12345" %}
+                                    {% if forloop.counter <= avg_rating %}
+                                        <i class="fas fa-star"></i>
+                                    {% else %}
+                                        <i class="far fa-star"></i>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                            <p class="text-muted small mb-0">{{ total_reviews }} reviews</p>
+                        </div>
+                        <div class="col-md-3">
+                            <p class="mb-1">Food Quality</p>
+                            <h4 class="text-success mb-0">{{ avg_food }}</h4>
+                        </div>
+                        <div class="col-md-3">
+                            <p class="mb-1">Service</p>
+                            <h4 class="text-info mb-0">{{ avg_service }}</h4>
+                        </div>
+                        <div class="col-md-3">
+                            <a href="{% url 'stall_detail' stall.id %}" class="btn btn-primary">View Menu</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Reviews List -->
+            {% if reviews %}
+            {% for review in reviews %}
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <h5 class="mb-1">{{ review.user.username }}</h5>
+                            <div class="text-warning mb-2">
+                                {% for i in "12345" %}
+                                    {% if forloop.counter <= review.rating %}
+                                        <i class="fas fa-star"></i>
+                                    {% else %}
+                                        <i class="far fa-star"></i>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <small class="text-muted">{{ review.created_at|date:"M d, Y" }}</small>
+                    </div>
+                    
+                    {% if review.food_quality or review.service_quality %}
+                    <div class="mb-2">
+                        {% if review.food_quality %}
+                        <span class="badge bg-success">Food: {{ review.food_quality }}★</span>
+                        {% endif %}
+                        {% if review.service_quality %}
+                        <span class="badge bg-info">Service: {{ review.service_quality }}★</span>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                    
+                    {% if review.comment %}
+                    <p class="mb-0">{{ review.comment }}</p>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i> No reviews yet. Be the first to review!
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- Sidebar -->
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Stall Information</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>Location:</strong> {{ stall.location }}</p>
+                    <p><strong>Hours:</strong> {{ stall.opening_time|time:"g:i A" }} - {{ stall.closing_time|time:"g:i A" }}</p>
+                    <p class="mb-0"><strong>Status:</strong> 
+                        {% if stall.is_active %}
+                        <span class="badge bg-success">Open</span>
+                        {% else %}
+                        <span class="badge bg-danger">Closed</span>
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
